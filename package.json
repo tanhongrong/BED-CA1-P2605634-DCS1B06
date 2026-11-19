@@ -13,14 +13,17 @@
   "license": "ISC",
   "author": "",
   "type": "module",
-  "main": "index.js",
-  "scripts": {
-    "dev": "nodemon index.js",
+  "main": "src/index.js",
+
+"scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
     "db": "drizzle-kit push",
+    "db:seed": "node src/db/seed.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio"
-  },
+},
   "dependencies": {
     "@libsql/client": "^0.18.0",
     "drizzle-orm": "^0.45.4",

@@ -1,7 +1,7 @@
 import { execSync } from "node:child_process";
 import { sql } from "drizzle-orm";
 
-import { db } from "./connection.js";
+import { db } from "./connections.js";
 import { users, userProfiles } from "./schema.js";
 
 // ======================================================
