@@ -1,5 +1,5 @@
 import { execSync } from "node:child_process";
-import { sql } from "drizzle-orm";
+
 
 import { db } from "./connections.js";
 import { users, userProfiles } from "./schema.js";
@@ -56,74 +56,28 @@ console.log("Creating tables from schema...");
 
 async function seed() {
   try {
-    console.log("Dropping existing tables...");
+    execSync("npm run db", { stdio: "inherit" });
 
-    // DROP TABLE removes all data and resets
-    // the AUTOINCREMENT counter.
-    //
-    // Drop child tables before parent tables
-    // because they contain foreign keys to users.
-    await db.run(sql`DROP TABLE IF EXISTS user_profiles`);
-    await db.run(sql`DROP TABLE IF EXISTS users`);
+    await db.transaction(async (tx) => {
+      const existingUsers = await tx.select({ id: users.id, email: users.email }).from(users);
+      const idsByEmail = new Map(existingUsers.map((user) => [user.email, user.id]));
 
-    console.log("Recreating tables from schema...");
+      for (const [index, user] of demoUsers.entries()) {
+        if (idsByEmail.has(user.email)) continue;
 
-    // Drizzle Kit recreates tables based on schema.js
-    execSync("npx drizzle-kit push", {
-      stdio: "inherit"
+        const [inserted] = await tx.insert(users).values(user)
+          .onConflictDoNothing().returning({ id: users.id });
+        if (inserted) {
+          await tx.insert(userProfiles).values({
+            userId: inserted.id,
+            ...demoProfiles[index],
+          });
+        }
+      }
     });
 
-    console.log("Inserting sample data...");
-
-    // Insert users first, because profiles need user IDs.
-    // SQLite RETURNING gives us the generated IDs.
-    const insertedUsers = await db
-      .insert(users)
-      .values(demoUsers)
-      .returning();
-
-    // Prepare profiles with the actual user IDs.
-    // The index links each profile to its corresponding user.
-    const profilesToInsert = demoProfiles.map(
-      (profile, index) => ({
-        userId: insertedUsers[index].id,
-        ...profile
-      })
-    );
-
-    // Insert all five profiles.
-    const insertedProfiles = await db
-      .insert(userProfiles)
-      .values(profilesToInsert)
-      .returning();
-
-    // ==================================================
-    // Summary
-    // ==================================================
-
-    console.log("\n==================================");
-    console.log("       SEEDING SUMMARY");
-    console.log("==================================");
-
-    console.log(`Users created: ${insertedUsers.length}`);
-    console.log(`Profiles created: ${insertedProfiles.length}`);
-
-    console.log("\nCreated Users and Profiles:");
-
-    console.table(
-      insertedUsers.map((user, index) => ({
-        UserID: user.id,
-        Username: user.username,
-        Email: user.email,
-        ProfileID: insertedProfiles[index].id,
-        FirstName: insertedProfiles[index].firstName,
-        LastName: insertedProfiles[index].lastName
-      }))
-    );
-
-    console.log("\nSeeding completed successfully!");
-
-  } catch (error) {
+    console.log("Demo seed complete.");
+      } catch (error) {
     console.error("Seeding failed:", error);
     process.exitCode = 1;
   }

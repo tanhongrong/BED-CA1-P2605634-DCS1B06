@@ -4,6 +4,6 @@ export default defineConfig({
     schema: './src/db/schema.js',
     dialect: 'sqlite',
     dbCredentials: {
-        url:'file:./myApp.db',
+        url:'file:./night-city-2045.db',
     },
 });
